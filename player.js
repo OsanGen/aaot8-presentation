@@ -5,16 +5,19 @@ const toc=$('toc'), controls=$('controls'), motion=matchMedia('(prefers-reduced-
 let index=0, step=0, presenting=false, idleTimer=0, touch=null;
 const limit=n=>Math.max(0,Math.min(slides.length-1,n));
 const readHash=()=>limit(Number(location.hash.match(/^#(?:slide-)?([0-9]+)$/)?.[1]||1)-1);
-const slideTitle=i=>slides[i].querySelector('.title').textContent;
+const topicNames=new Map(slides.filter(s=>s.querySelector('.title')).map(s=>[s.dataset.topic,s.querySelector('.title').textContent]));
+const slideTitle=i=>topicNames.get(slides[i].dataset.topic);
 const cues=slides.map((slide,i)=>{
   const groups=slide.dataset.cues.split('|').filter(Boolean).map(group=>group.split(',').map($));
   groups.forEach((group,j)=>group.forEach(item=>item.dataset.step=j+1));
 
-  const li=document.createElement('li'),button=document.createElement('button'),number=document.createElement('span');
+  const first=slide.dataset.part==='1',li=first?document.createElement('li'):$('list').lastElementChild;
+  const button=document.createElement('button'),number=document.createElement('span');
   number.textContent=i+1;
-  button.append(number,slideTitle(i));
+  button.setAttribute('aria-label','Slide '+(i+1)+'. '+slideTitle(i));
+  button.append(number,first?slideTitle(i):'');
   button.addEventListener('click',()=>{toc.close();show(i);});
-  li.append(button);$('list').append(li);
+  li.append(button);if(first)$('list').append(li);
   return groups;
 });
 $('total').textContent=slides.length;
@@ -27,6 +30,7 @@ function paint(animate=false){
   if(!animate)slide.classList.add('instant');
   cues[index].forEach((group,n)=>group.forEach(node=>{
     node.classList.toggle('unrevealed',n>=step);
+    node.setAttribute('aria-hidden',String(n>=step));
   }));
   if(!animate){void slide.offsetWidth;slide.classList.remove('instant')}
   $('number').textContent=index+1;
