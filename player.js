@@ -7,9 +7,9 @@ const limit=n=>Math.max(0,Math.min(slides.length-1,n));
 const readHash=()=>limit(Number(location.hash.match(/^#(?:slide-)?([0-9]+)$/)?.[1]||1)-1);
 const slideTitle=i=>slides[i].querySelector('.title').textContent;
 const cues=slides.map((slide,i)=>{
-  const groups=slide.dataset.cues.split('|').map(group=>group.split(',').map($));
+  const groups=slide.dataset.cues.split('|').filter(Boolean).map(group=>group.split(',').map($));
   groups.forEach((group,j)=>group.forEach(item=>item.dataset.step=j+1));
-  slide.querySelectorAll('.body').forEach((node,n)=>node.style.setProperty('--row',3+n%4));
+
   const li=document.createElement('li'),button=document.createElement('button'),number=document.createElement('span');
   number.textContent=i+1;
   button.append(number,slideTitle(i));
@@ -17,6 +17,7 @@ const cues=slides.map((slide,i)=>{
   li.append(button);$('list').append(li);
   return groups;
 });
+$('total').textContent=slides.length;
 const items=Array.from($('list').querySelectorAll('button'));
 function announce(message){$('status').textContent=message}
 function paint(animate=false){
@@ -26,10 +27,6 @@ function paint(animate=false){
   if(!animate)slide.classList.add('instant');
   cues[index].forEach((group,n)=>group.forEach(node=>{
     node.classList.toggle('unrevealed',n>=step);
-    if(node.classList.contains('rule')){
-      const body=$(node.id.replace(/HIGHLIGHT-\d+-/,'BODY-'));
-      body.classList.toggle('emphasized',presenting && n<step);
-    }
   }));
   if(!animate){void slide.offsetWidth;slide.classList.remove('instant')}
   $('number').textContent=index+1;
@@ -40,7 +37,7 @@ function paint(animate=false){
   $('next').hidden=last;
   $('next').setAttribute('aria-label',done?'Next slide':'Reveal step '+(step+1)+' of '+total);
   $('next').title=(done?'Next slide':'Reveal step '+(step+1)+' of '+total)+' (→)';
-  $('step').hidden=!presenting;
+  $('step').hidden=!presenting||!total||motion.matches;
   $('step').textContent=done?'Complete':'Next reveal '+(step+1)+' / '+total;
   $('present').setAttribute('aria-pressed',String(presenting));
   $('present').querySelector('span').textContent=presenting?'End':'Present';
@@ -48,12 +45,12 @@ function paint(animate=false){
   $('present').setAttribute('aria-label',presenting?'End step-by-step reveals':'Present with step-by-step reveals');
   controls.style.setProperty('--progress',((index+1)/slides.length*100)+'%');
   document.body.classList.toggle('presenting',presenting);
-  announce('Slide '+(index+1)+' of '+slides.length+'. '+slideTitle(index)+(presenting?'. Step '+step+' of '+total:''));
+  announce('Slide '+(index+1)+' of '+slides.length+'. '+slideTitle(index)+(presenting&&total&&!motion.matches?'. Step '+step+' of '+total:''));
   window.dispatchEvent(new Event('slidechange'));
 }
 function show(i,complete=false,route=true){
   index=limit(i);
-  step=complete||!presenting?cues[index].length:0;
+  step=complete||!presenting||motion.matches?cues[index].length:0;
   slides.forEach((s,j)=>{
     s.hidden=index!==j;
     if(index===j)items[j].setAttribute('aria-current','page');
